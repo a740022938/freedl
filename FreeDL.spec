@@ -42,6 +42,7 @@ exe = EXE(
     console=False,
     disable_windowed_traceback=False,
     icon="app/freedl.ico",
+    version="version_info.txt",
 )
 
 coll = COLLECT(

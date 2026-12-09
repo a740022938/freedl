@@ -1,7 +1,7 @@
 ﻿; FreeDL 安装包配置（Inno Setup 6）
 ;
 ; 编译： "C:\Users\<用户>\AppData\Local\Programs\Inno Setup 6\ISCC.exe" FreeDL.iss
-; 产物： installer_out\FreeDL-Setup-1.0.6.exe
+; 产物： installer_out\FreeDL-Setup-1.0.7.exe
 ;
 ; 三个设计决定（改之前先读）：
 ;   1. 装到 {localappdata}\Programs\FreeDL，不用管理员权限。
@@ -11,7 +11,7 @@
 ;   3. 只带 ffmpeg.exe / ffprobe.exe，不带 tools\python（4.7 GB，exe 版用不上）。
 
 #define AppName "FreeDL"
-#define AppVersion "1.0.6"
+#define AppVersion "1.0.7"
 
 [Setup]
 AppId={{9F2C1A54-7B3E-4C8D-9A61-2E4B7C5D8013}
