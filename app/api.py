@@ -8,6 +8,8 @@
 import json
 import os
 import re
+import threading
+import time
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -183,6 +185,12 @@ def analyze(url, playlist=False, source=""):
 # --------------------------------------------------------------------------- #
 # HTTP Handler
 # --------------------------------------------------------------------------- #
+
+
+def _delayed_exit(delay=0.8):
+    """给响应一点时间发出去，再结束进程（SQLite 为 WAL，数据不会丢）。"""
+    time.sleep(delay)
+    os._exit(0)
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "FreeDL/1.0.0V"
@@ -439,8 +447,27 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/open":
             self._handle_post_open(body)
             return
+        if path == "/api/quit":
+            self._handle_post_quit()
+            return
 
         self._json({"error": "not found"}, 404)
+
+    def _handle_post_quit(self):
+        """关闭 FreeDL 本地服务。
+
+        FreeDL 是没有窗口的后台进程，没有这个接口时用户只能去任务管理器强杀。
+        退出前先给活跃任务置停止信号，进度留在库里，重启可续传。
+        """
+        try:
+            with download.JOBS_LOCK:
+                for j in list(download.JOBS):
+                    if j.status in ("queued", "running") and j.stop_event:
+                        j.stop_event.set()
+        except Exception:
+            pass
+        self._json({"ok": True})
+        threading.Thread(target=_delayed_exit, daemon=True).start()
 
     def _handle_post_download(self, body):
         urls = body.get("urls") or []

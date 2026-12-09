@@ -23,7 +23,3 @@ app/screenshot.png
 /build_tmp/
 /build_out/
 /installer_out/
-
-# 用户环境数据与运行状态，不进公开版本库
-app/config.json
-app/stats.json

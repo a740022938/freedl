@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>FreeDL 1.0.5 · 免费下载器</title>
+<title>FreeDL 1.0.6 · 免费下载器</title>
 <style>
   :root{
     --bg:#0b0f14; --panel:#111823; --panel2:#16202c; --line:#22303f;
@@ -150,12 +150,13 @@
 <div class="wrap">
   <header>
     <div class="logo">F</div>
-    <h1>FreeDL <small>1.0.5 · yt-dlp + ffmpeg 本地图形界面</small></h1>
+    <h1>FreeDL <small>1.0.6 · yt-dlp + ffmpeg 本地图形界面</small></h1>
     <div class="spacer"></div>
     <span class="chip" id="chipYtdlp">yt-dlp …</span>
     <span class="chip" id="chipFfmpeg">ffmpeg …</span>
     <button class="ghost" id="btnUpdate" title="自动检查并升级 yt-dlp 内核">⬆ 升级内核</button>
     <button class="ghost" id="btnFolder">📂 下载文件夹</button>
+    <button class="ghost" id="btnQuit" title="关闭 FreeDL 本地服务（不再占用后台）">⏻ 退出</button>
   </header>
 
   <div class="card">
@@ -422,6 +423,18 @@ function paintVersion(c) {
     $("btnUpdate").textContent = "⬆ 升级内核";
   }
 }
+
+$("btnQuit").addEventListener("click", async () => {
+  if (!confirm("确定关闭 FreeDL？\n\n正在下载的任务会中断（进度已保存，重新打开可继续）。")) return;
+  const btn = $("btnQuit");
+  btn.disabled = true;
+  btn.textContent = "退出中…";
+  try { await api("/api/quit", {}); } catch (e) {}
+  document.body.innerHTML =
+    '<div style="display:grid;place-items:center;height:100vh;font:15px/1.7 system-ui;color:#9aa7bd;text-align:center">' +
+    '<div><div style="font-size:22px;color:#e6edf7;margin-bottom:8px">FreeDL 已退出</div>' +
+    '<div>本地服务已关闭，可以关闭这个页面。<br>需要时重新点击桌面图标启动。</div></div></div>';
+});
 
 $("btnUpdate").addEventListener("click", async () => {
   const btn = $("btnUpdate");

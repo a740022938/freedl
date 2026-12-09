@@ -1,6 +1,6 @@
 # FreeDL — 免费下载器
 
-免费、开源的本地下载器：以 **yt-dlp + ffmpeg** 为内核，界面与功能自行搭建。不收费，不需要激活码，不联网验证。
+`TDM Fast` 的免费替代品：同样是 **yt-dlp + ffmpeg** 的内核，但界面自己搭、功能全开、不收费、不要激活码。
 
 ## 怎么用
 
@@ -12,15 +12,15 @@
 
 ## 安装版（换一台新电脑怎么装）
 
-双击 `FreeDL-Setup-1.0.5.exe`，一路「下一步」即可，装完桌面就有图标，用法和上面完全一样。
+双击 `FreeDL-Setup-1.0.6.exe`，一路「下一步」即可，装完桌面就有图标，用法和上面完全一样。
 
 - **不需要管理员权限**，装在 `%LOCALAPPDATA%\Programs\FreeDL`（约 188 MB，其中 ffmpeg 占 158 MB）
 - **ffmpeg 随安装包一起装好**，视频合并、转码、字幕嵌入开箱可用，不用另外装
 - 首次运行若弹「Windows 已保护你的电脑」，点「更多信息 → 仍要运行」——没买代码签名证书的正常现象，装一次之后不再弹
 - 卸载在「设置 → 应用」里；卸载时问一句是否保留下载历史，选「是」会备份到「文档\FreeDL-数据备份」
-- 静默安装（批量装机器用）：`FreeDL-Setup-1.0.5.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
+- 静默安装（批量装机器用）：`FreeDL-Setup-1.0.6.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
 
-## 主要能力
+## 比 TDM Fast 多出来的东西
 
 | 能力 | 说明 |
 |---|---|
@@ -42,7 +42,7 @@
 | 解析预览 | 下载前看标题、时长、UP 主、可用清晰度 |
 | 历史记录 | 最近 300 条，可直接打开所在文件夹 |
 | 全部本地 | 不上传任何数据，不联服务器验证 |
-| 升级内核 | 界面右上角按钮比对最新版，有新版即下载并替换 `yt-dlp.exe` |
+| 一键升级内核 | 界面右上角「升级内核」，自动比对官方 PyPI 最新版并升级 |
 | 浏览器接管 | Edge/Chrome 扩展：右键链接 → 用 FreeDL 下载；可开关接管所有下载 |
 
 ## 智能线程（auto）怎么工作
@@ -64,7 +64,7 @@
 1. 打开 `edge://extensions`（Chrome 是 `chrome://extensions`）。
 2. 右下角打开「开发人员模式」。
 3. 点「加载解压缩的扩展」，选这个目录：
-   `<项目目录>\app\extension`
+   `C:\Users\<用户>\FreeDL\app\extension`
 4. 装好后：
    - 网页里**右键链接** → 「用 FreeDL 下载此链接」
    - 点工具栏的 **F 图标**，或按 **Alt+Shift+D** → 下载当前页面
@@ -113,7 +113,7 @@
 想直接看库里的数据：
 
 ```
-<项目目录>\tools\python\python.exe -c "import sqlite3;c=sqlite3.connect(r'<项目目录>\app\freedl.db');print(c.execute('select host,threads,peak from hosts').fetchall())"
+C:\Users\<用户>\FreeDL\tools\python\python.exe -c "import sqlite3;c=sqlite3.connect(r'C:\Users\<用户>\FreeDL\app\freedl.db');print(c.execute('select host,threads,peak from hosts').fetchall())"
 ```
 
 
@@ -141,7 +141,7 @@
 ## 目录结构
 
 ```
-<项目目录>\
+C:\Users\<用户>\FreeDL\
 ├─ 启动 FreeDL.bat   # 便携启动（双击即可，路径自动识别）
 ├─ app\
 │  ├─ server.py      # 本地服务（Python 标准库 + yt-dlp）
@@ -156,26 +156,20 @@
 └─ _dl\              # 安装时的临时文件，可删
 ```
 
-下载默认保存到 `%USERPROFILE%\Downloads\FreeDL`，可在「高级」里改。
+下载默认保存到 `C:\Users\<用户>\Downloads\FreeDL`，可在「高级」里改。
 
-## 升级内核
+## 升级
 
-yt-dlp 更新很勤（网站改版就得跟），建议偶尔点一下界面右上角的 **「⬆ 升级内核」**：
-它会比对官方最新版，有新版就自动下载 `yt-dlp.exe` 到 `tools\` 目录并替换，点完重启生效。
-
-- **安装版**：按钮可直接用（v1.0.5 起支持）。原理是从 GitHub release 下载最新 `yt-dlp.exe`。
-- **便携版 / 源码版**：按钮走 `pip` 升级，或者手动执行：
+yt-dlp 更新很勤（网站改版就得跟）。升级内核：
 
 ```
-<项目目录>\tools\python\python.exe -m pip install -U yt-dlp -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple
+C:\Users\<用户>\FreeDL\tools\python\python.exe -m pip install -U yt-dlp -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple
 ```
-
-> 手动换内核也可以：把新的 `yt-dlp.exe` 直接放进 `tools\` 目录，程序优先用它。
 
 ## 开发自检（改完代码先跑这个）
 
 ```
-<项目目录>\tools\python\python.exe tests\smoke.py
+C:\Users\<用户>\FreeDL\tools\python\python.exe tests\smoke.py
 ```
 
 约 20 秒，覆盖：首页与 GET 接口、直链多连接下载（SHA256 校验）、yt-dlp 路径（进度行解析）、取消（`.part` 保留）、暂停续传（SHA256 校验）。
@@ -187,7 +181,7 @@ yt-dlp 更新很勤（网站改版就得跟），建议偶尔点一下界面右�
 ## 打包便携版
 
 ```
-<项目目录>\tools\python\python.exe make_portable.py
+C:\Users\<用户>\FreeDL\tools\python\python.exe make_portable.py
 ```
 
 默认输出到桌面 `FreeDL-portable.zip`（约 79 MB，含便携 Python 与 ffmpeg），自动排除

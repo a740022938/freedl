@@ -1,7 +1,7 @@
 ﻿; FreeDL 安装包配置（Inno Setup 6）
 ;
-; 编译： "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" FreeDL.iss
-; 产物： installer_out\FreeDL-Setup-1.0.5.exe
+; 编译： "C:\Users\<用户>\AppData\Local\Programs\Inno Setup 6\ISCC.exe" FreeDL.iss
+; 产物： installer_out\FreeDL-Setup-1.0.6.exe
 ;
 ; 三个设计决定（改之前先读）：
 ;   1. 装到 {localappdata}\Programs\FreeDL，不用管理员权限。
@@ -11,7 +11,7 @@
 ;   3. 只带 ffmpeg.exe / ffprobe.exe，不带 tools\python（4.7 GB，exe 版用不上）。
 
 #define AppName "FreeDL"
-#define AppVersion "1.0.5"
+#define AppVersion "1.0.6"
 
 [Setup]
 AppId={{9F2C1A54-7B3E-4C8D-9A61-2E4B7C5D8013}
@@ -20,6 +20,11 @@ AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher=FreeDL
 AppComments=本地免费下载器（yt-dlp + ffmpeg 内核）
+AppPublisherURL=https://github.com/a740022938/freedl
+AppSupportURL=https://github.com/a740022938/freedl/issues
+AppUpdatesURL=https://github.com/a740022938/freedl/releases
+AppCopyright=Copyright (C) 2026 FreeDL · MIT License
+LicenseFile=LICENSE
 DefaultDirName={localappdata}\Programs\FreeDL
 DefaultGroupName=FreeDL
 DisableProgramGroupPage=yes
@@ -33,15 +38,39 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed=x64compatible
 MinVersion=10.0
-CloseApplications=yes
+; force：FreeDL 是无窗口的后台服务，普通请求关不掉，会占着 exe 导致替换失败
+CloseApplications=force
+RestartApplications=no
 AllowNoIcons=yes
+VersionInfoVersion={#AppVersion}.0
+VersionInfoCompany=FreeDL
+VersionInfoDescription=FreeDL Setup
+VersionInfoProductName=FreeDL
+VersionInfoProductVersion={#AppVersion}
 
 [Languages]
 Name: "chs"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+chs.CreateDesktopIcon=创建桌面快捷方式
+en.CreateDesktopIcon=Create a desktop shortcut
+chs.AdditionalTasks=附加任务：
+en.AdditionalTasks=Additional tasks:
+chs.LaunchApp=立即启动 FreeDL
+en.LaunchApp=Launch FreeDL now
 
 [Tasks]
-Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务："; Flags: checkedonce
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalTasks}"; Flags: checkedonce
+
+[InstallDelete]
+; 升级时清掉运行时残留与开发遗留，避免旧文件堆着
+Type: filesandordirs; Name: "{app}\app\__pycache__"
+Type: files; Name: "{app}\app\*.bak"
+Type: files; Name: "{app}\app\*.bak-*"
+Type: files; Name: "{app}\app\screenshot.png"
 
 [Files]
 ; 程序本体（Python 运行时 + yt-dlp 已编进 exe）
@@ -78,7 +107,7 @@ Name: "{autoprograms}\FreeDL"; Filename: "{app}\FreeDL.exe"
 Name: "{autodesktop}\FreeDL"; Filename: "{app}\FreeDL.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\FreeDL.exe"; Description: "立即启动 FreeDL"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\FreeDL.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent
 
 ; 安装时写到 {app} 下的只有上面列出的文件；运行时生成的东西在这里清掉
 [UninstallDelete]
