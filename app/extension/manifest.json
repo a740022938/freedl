@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "FreeDL 接管下载",
+  "version": "1.0.0",
+  "description": "把链接丢给本机 FreeDL 下载器（yt-dlp + ffmpeg），可选接管浏览器下载。",
+  "permissions": ["contextMenus", "downloads", "storage", "notifications"],
+  "host_permissions": ["http://127.0.0.1:8765/*"],
+  "background": { "service_worker": "background.js" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+D" },
+      "description": "用 FreeDL 下载当前页面"
+    }
+  },
+  "action": {
+    "default_title": "用 FreeDL 下载当前页",
+    "default_icon": { "128": "icon128.png" }
+  },
+  "icons": { "128": "icon128.png" }
+}

@@ -1,0 +1,29 @@
+# 便携运行时与快照，不进版本库
+/tools/
+/_dl/
+/_backups/
+**/__pycache__/
+*.pyc
+
+# 状态与二进制
+app/freedl.db
+app/freedl.db-wal
+app/freedl.db-shm
+app/screenshot.png
+*.zip
+
+# 改造前的快照目录，不进版本库
+/app.bak-*/
+
+# 打包产物：FreeDL.spec 是配方（进库），exe 和运行时目录不进库
+/FreeDL.exe
+/_internal/
+/dist/
+/build/
+/build_tmp/
+/build_out/
+/installer_out/
+
+# 用户环境数据与运行状态，不进公开版本库
+app/config.json
+app/stats.json

@@ -1,0 +1,25 @@
+FreeDL 1.0.3 —— 第三方组件说明
+================================================
+
+本程序内含以下开源组件，版权归各自作者所有，此处仅作声明与来源标注。
+
+1) yt-dlp
+   用途：视频站点解析与下载
+   许可：Unlicense（公有领域）
+   源码：https://github.com/yt-dlp/yt-dlp
+
+2) FFmpeg（ffmpeg.exe / ffprobe.exe）
+   用途：音视频合并、转码，字幕与封面嵌入
+   版本：6.1.1 essentials（gyan.dev 构建）
+   许可：GPL v3（包含部分 LGPL 组件）
+   源码：https://github.com/FFmpeg/FFmpeg
+   构建：https://github.com/GyanD/codexffmpeg
+   说明：GPL 要求分发二进制时提供源码获取途径，上述链接即源码地址。
+
+3) Python 3.12 运行时（已打包进 FreeDL.exe）
+   许可：PSF License Agreement
+   源码：https://www.python.org
+
+FreeDL 自身的部分（app\ 下的代码、网页界面、打包脚本）为本项目作者所有，按 MIT 许可分发；
+完整许可文本与各组件授权见同目录下的 LICENSE 与 ATTRIBUTION.md。
+本程序不上传任何数据，不连接作者服务器，全部功能在本机完成。

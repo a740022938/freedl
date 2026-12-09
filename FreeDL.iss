@@ -1,0 +1,118 @@
+﻿; FreeDL 安装包配置（Inno Setup 6）
+;
+; 编译： "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" FreeDL.iss
+; 产物： installer_out\FreeDL-Setup-1.0.5.exe
+;
+; 三个设计决定（改之前先读）：
+;   1. 装到 {localappdata}\Programs\FreeDL，不用管理员权限。
+;      装到 Program Files 会导致写不进 app\config.json（程序直接存设置到安装目录）。
+;   2. 不打包 app\config.json 和 app\freedl.db：让程序按默认值首次生成，
+;      升级时也不会覆盖用户已有设置和历史。
+;   3. 只带 ffmpeg.exe / ffprobe.exe，不带 tools\python（4.7 GB，exe 版用不上）。
+
+#define AppName "FreeDL"
+#define AppVersion "1.0.5"
+
+[Setup]
+AppId={{9F2C1A54-7B3E-4C8D-9A61-2E4B7C5D8013}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppVerName={#AppName} {#AppVersion}
+AppPublisher=FreeDL
+AppComments=本地免费下载器（yt-dlp + ffmpeg 内核）
+DefaultDirName={localappdata}\Programs\FreeDL
+DefaultGroupName=FreeDL
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+OutputDir=installer_out
+OutputBaseFilename=FreeDL-Setup-{#AppVersion}
+SetupIconFile=app\freedl.ico
+UninstallDisplayIcon={app}\FreeDL.exe
+UninstallDisplayName={#AppName} 下载器
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+CloseApplications=yes
+AllowNoIcons=yes
+
+[Languages]
+Name: "chs"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务："; Flags: checkedonce
+
+[Files]
+; 程序本体（Python 运行时 + yt-dlp 已编进 exe）
+Source: "FreeDL.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "_internal\*"; DestDir: "{app}\_internal"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+; 界面与业务代码（运行时从 app\ 读取，改代码不用重打包）
+Source: "app\api.py"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "app\db.py"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "app\download.py"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "app\dlfile.py"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "app\hf.py"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "app\job.py"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "app\server.py"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "app\index.html"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "app\notify.ps1"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "app\freedl.ico"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "app\freedl.png"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "app\make_icon.py"; DestDir: "{app}\app"; Flags: ignoreversion
+Source: "app\extension\*"; DestDir: "{app}\app\extension"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+; 合并/转码内核
+Source: "tools\ffmpeg\bin\ffmpeg.exe"; DestDir: "{app}\tools\ffmpeg\bin"; Flags: ignoreversion
+Source: "tools\ffmpeg\bin\ffprobe.exe"; DestDir: "{app}\tools\ffmpeg\bin"; Flags: ignoreversion
+
+; 文档与声明
+Source: "README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "ATTRIBUTION.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "第三方组件说明.txt"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{autoprograms}\FreeDL"; Filename: "{app}\FreeDL.exe"
+Name: "{autodesktop}\FreeDL"; Filename: "{app}\FreeDL.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\FreeDL.exe"; Description: "立即启动 FreeDL"; Flags: nowait postinstall skipifsilent
+
+; 安装时写到 {app} 下的只有上面列出的文件；运行时生成的东西在这里清掉
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\app"
+Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\tools"
+
+[Code]
+{ 卸载时问一句：历史与设置要不要留。静默卸载不问，直接删。 }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Ret: Integer;
+  SrcDb, SrcCfg, Dst: String;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    SrcDb := ExpandConstant('{app}\app\freedl.db');
+    SrcCfg := ExpandConstant('{app}\app\config.json');
+    if (not UninstallSilent) and FileExists(SrcDb) then
+    begin
+      Ret := MsgBox('卸载前是否保留下载历史与设置？' + #13#10 + #13#10 +
+                    '「是」：备份到「文档\FreeDL-数据备份」后卸载' + #13#10 +
+                    '「否」：一并删除（下载的视频文件不受影响）',
+                    mbConfirmation, MB_YESNO);
+      if Ret = IDYES then
+      begin
+        Dst := ExpandConstant('{userdocs}\FreeDL-数据备份');
+        ForceDirectories(Dst);
+        CopyFile(SrcDb, Dst + '\freedl.db', False);
+        if FileExists(SrcCfg) then
+          CopyFile(SrcCfg, Dst + '\config.json', False);
+        if FileExists(SrcDb + '-wal') then
+          CopyFile(SrcDb + '-wal', Dst + '\freedl.db-wal', False);
+      end;
+    end;
+  end;
+end;

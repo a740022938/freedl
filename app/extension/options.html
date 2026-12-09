@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>FreeDL 设置</title>
+<style>
+  body{font:14px/1.6 "Microsoft YaHei UI",system-ui;background:#0b0f14;color:#e6edf5;padding:22px;max-width:460px}
+  h2{font-size:16px;margin:0 0 14px}
+  label{display:flex;gap:10px;align-items:flex-start;background:#111823;border:1px solid #22303f;
+    border-radius:12px;padding:14px;cursor:pointer}
+  input{accent-color:#3ea6ff;width:16px;height:16px;margin-top:3px}
+  .t{font-weight:600}
+  .d{color:#8ba0b5;font-size:12px;margin-top:3px}
+  #state{margin-top:12px;font-size:12px;color:#31d0aa}
+  a{color:#3ea6ff}
+</style>
+</head>
+<body>
+  <h2>FreeDL 接管下载</h2>
+  <label>
+    <input type="checkbox" id="intercept" />
+    <span>
+      <span class="t">接管浏览器里所有下载</span>
+      <span class="d">打开后，浏览器点任何下载都会被取消并转给 FreeDL。
+        需要登录/带 Cookie 的下载可能失败（扩展拿不到登录状态），这类站点请关掉本项，
+        改用页面里的「Cookie 来源」功能。</span>
+    </span>
+  </label>
+  <div id="state"></div>
+  <script src="options.js"></script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+# FreeDL 更新说明
+
+本文件记录每个版本改了什么，按时间倒序。版本点与 git 标签一一对应。
+
+## v1.0.5 — 2026-12-10
+
+### 修复：打包版「升级内核」按钮真正可用
+
+- **现象**：v1.0.3 里打包版「升级内核」按钮直接弹「打包版不带 pip，无法在线升级」——因为 `job.do_update()` 对 frozen 版硬编码拦截。但内核确实会过时（内嵌 2026.11.23 vs 官方 2026.12.6），用户只能手动下载 `yt-dlp.exe` 丢进 `tools\`。
+- **修复**：新增 `_download_ytdlp_exe()`：从 GitHub latest release 下载 `yt-dlp.exe` 到 `tools\yt-dlp-new.exe`，校验 MZ 头 + 大小（>5MB）后 `os.replace` 覆盖 `tools\yt-dlp.exe`。`do_update()` 的 frozen 分支改走此路径，返回格式 `ok/old/new/changed/log/error` 保持不变，前端无需改动。`find_ytdlp()` 本就优先用 `tools\`，覆盖即生效，不用重打包。
+- **即时刷新**：替换 exe 后进程持有旧句柄，`local_version()` 会暂时读空；升级成功后用 `latest_version()` 写进 `VERSION_CACHE` 兜底，界面立即显示新版本，重启后自然正确。
+- **实测**：force 升级 `ok=true`、版本立即刷新、非 force 走 `up_to_date` 分支、实际文件版本 `2026.12.06`，全通过。
+- 顺带把用户机器上的内核从 2026.11.23 升到 2026.12.06。
+
+## v1.0.3 — 2026-12-02
+
+### 修复：打包版 exe 调不到 yt-dlp（核心功能失效）
+
+- **现象**：`FreeDL.exe` 里 yt-dlp 的命令行是 `FreeDL.exe -m yt_dlp`。打包后 `sys.executable` 就是 exe 本身，没有 `-m` 语义，子进程等于又启动一次服务器，打印「端口被占用」就退出——所有视频/音频任务解析为空，只有直链和模型文件能下。
+- **修复**：`job.find_ytdlp()` 在 frozen 下改走 `[exe, "--ytdlp"]`；`server.py` 顶部新增 `--ytdlp` 分支，把剩余参数原样交给内嵌的 `yt_dlp.main()`。实测 `--ytdlp --version` → `2026.11.23`，打包版真实下载 B 站视频 14.1 MB 成功（含 ffmpeg 合并）。
+- **新增 `FreeDL.spec`**：固定打包配方（入口 `app/server.py`、`yt_dlp` 走 hiddenimports、业务模块全部 exclude）。业务模块不打包进去，运行时从 exe 旁边的 `app\` 读，所以改 `api/job/download/dlfile/db/hf` 和 `index.html` 都不用重打包。
+
+### 其它修复
+
+- `api.py` 补 `import urllib.request`：原来只 import 了 `urllib.parse`，靠 `job.py` 的副作用导入才没报 AttributeError
+- `server.py` 去掉重复的 `job.load_cfg()` 与重复的 coding 声明；端口被占用时改为弹窗提示（打包版无控制台，原来表现为「双击没反应」）
+- 打包版「升级内核」直接说明不支持（没有 pip），不再返回一堆 pip 报错
+- `download.resolve_threads()` 删掉 `file` 分支之后的不可达代码
+- `find_ytdlp()` 支持 `tools\yt-dlp.exe` 优先：想换内核直接把文件丢进去
+
+### 新增：Windows 安装包
+
+- `FreeDL.iss`（Inno Setup 6 配置），编译产物 `installer_out\FreeDL-Setup-1.0.3.exe`，约 55 MB，装完约 188 MB
+- 装到 `{localappdata}\Programs\FreeDL`，**不需要管理员权限**；装到 Program Files 会写不进 `app\config.json`
+- 内含 `ffmpeg.exe` / `ffprobe.exe`（158 MB），装完即可合并视频；不含 `tools\python`（4.7 GB，exe 版用不上）
+- 不打包 `app\config.json` 与 `app\freedl.db`：首次运行按默认值生成，升级不覆盖用户设置和历史
+- 卸载时询问是否保留下载历史，选「是」备份到「文档\FreeDL-数据备份」；静默卸载不问
+- `DEFAULT_CFG["hf_dir"]` 默认值由 `E:\AI\AI-Models` 改为空（回退到下载目录），避免装到没 E 盘的机器上时模型落到不存在的路径
+
+## v1.0.2 — 2026-12-01
+
+封板提交 `ab08707`（在 `v1.0.1` 之后，只含一处界面修复）
+
+### 修复：查看版本后文件清单被遮挡
+
+提交 `ee9a03a`
+
+- 点「查看版本」时收起搜索结果，文件清单在原位显示并自动滚到顶部（原来是排在 30 条搜索结果下面，得手动往下滚，看起来像“点了没反应”）
+- 「← 返回结果」恢复搜索列表；重新搜索会清掉旧的文件清单
+- 补失败兜底：服务刚重启导致接口无响应时给出提示，不再渲染出一堆 `undefined`
+
+## v1.0.1 — 2026-12-01
+
+提交 `5b5fa52`（上一个版本点 `v1.0.0-stable-20261130` 之后）
+
+### 新增：找模型页
+
+- 界面新增第三个 tab「找模型」，可搜索 HuggingFace / ModelScope 上的模型仓库，**两个源分开选**，自己决定走哪个下载源
+- 搜索结果行显示：仓库名、下载数、点赞、体积、更新日期；「查看版本」进入文件清单
+- 文件清单按量化档打黄色徽标（`Q4_K_M` / `IQ2_M` / `Q2_K_XL` / `BF16` / `MXFP4` 等），多分片 GGUF 合并成一行（显示“共 N 片”，一次下全部片）
+- 每行可单文件下载，也可整仓下载；「刷新本地状态」重新查磁盘，已下载的标 ✓ 并变「重新下载」
+- ModelScope 支持真翻页（上一页/下一页）；HF 接口不支持 offset，只能一次多给
+- 新增配置项 **HF Token**（gated 仓库用，只存本地）
+
+### 修复：三处一致性隐患
+
+- **落点只算一次**：模型文件落点统一到 `hf.local_dest()`，下载写文件与「是否已下载」判断共用同一份规则（形状 `模型目录/作者__仓库/仓库内路径`），不会再出现“下好了却显示未下载”
+- **直链只由后端产**：`/api/models/files` 与解析预览都会在每个文件项里带 `url` / `urls`，前端不再自己拼。此前 JS 的 `encodeURIComponent` 与 Python 的 `quote` 对 `(1)`、`!` 编码不同，曾拼出对不上的地址
+- **`analyze()` 尊重锁源**：带 `source` 时不再被 `prefer_ms` 自动改投，和下载端规则一致
+
+### 其他改动
+
+- **源锁定**：搜索页发起的任务带 `source`，不再被自动改投；粘贴链接的老任务行为不变
+- **小文件兜底**：仓库里的 README / config.json 等小文件被 302 到 resolve-cache、拿不到 Content-Range 时，改单连接直写目标路径，保持归档结构和 sha256 校验一致
+- **参数集中**：连接数、读块大小、默认分支、直链前缀收进 `hf.HUB_PROFILE`（HF 4 连接；ModelScope 8 连接 / 16MB 读块 / 64MB 分块），不再散在各处当魔数
+- **安全**：`GET /api/config` 不再回明文 `hf_token`，只回 `_hf_token_set`；表单留空 = 保持原值，点「清除」发 `__CLEAR__`
+- **测试**：新增 `tests/hub_offline.py`（37 项，不联网，覆盖量化档识别、分片合并、落点计算、直链生成、参数表、配置脱敏）；`tests/smoke.py` 26 项全过
+- **文档**：`项目说明.md` 补「8.1 找模型」一节（接口、直链规则、落点规则、缓存与 429 处理）
+
+### 已知限制
+
+- HF 搜索接口不支持分页，一次最多给 50 条
+- 两个源的搜索/文件清单都有 5 分钟内存缓存，被上游 429 时限流要等半分钟
+- 整仓下载会受磁盘剩余空间限制（本机 `E:\AI\AI-Models` 当时约剩 41 GB）
+
+## v1.0.0-stable — 2026-11-30
+
+提交 `bd64ba2`
+
+- 多连接下载引擎提速与稳定性优化
+- 加固本地接口安全（只放行本机与浏览器扩展来源）
+- 冒烟测试全过
