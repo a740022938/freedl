@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>FreeDL 1.0.8 · 免费下载器</title>
+<title>FreeDL 1.0.9 · 免费下载器</title>
 <style>
   :root{
     --bg:#0b0f14; --panel:#111823; --panel2:#16202c; --line:#22303f;
@@ -150,7 +150,7 @@
 <div class="wrap">
   <header>
     <div class="logo">F</div>
-    <h1>FreeDL <small>1.0.8 · yt-dlp + ffmpeg 本地图形界面</small></h1>
+    <h1>FreeDL <small>1.0.9 · yt-dlp + ffmpeg 本地图形界面</small></h1>
     <div class="spacer"></div>
     <span class="chip" id="chipYtdlp">yt-dlp …</span>
     <span class="chip" id="chipFfmpeg">ffmpeg …</span>
@@ -436,23 +436,34 @@ $("btnQuit").addEventListener("click", async () => {
     '<div>本地服务已关闭，可以关闭这个页面。<br>需要时重新点击桌面图标启动。</div></div></div>';
 });
 
+$("pvImg").addEventListener("error", () => { $("pvImg").style.display = "none"; });
+
 $("btnUpdate").addEventListener("click", async () => {
   const btn = $("btnUpdate");
   btn.disabled = true;
-  btn.textContent = "检查中…";
-  const r = await api("/api/update", { force: false });
-  if (r.up_to_date) {
-    toast(`已是最新版 ${r.new}，无需升级`);
-    btn.textContent = "⬆ 升级内核";
-  } else if (r.ok) {
-    toast(r.changed ? `升级完成：${r.old || "?"} → ${r.new}` : `已是最新版 ${r.new || ""}，无需升级`);
-    cfg = await api("/api/config");
-    paintVersion(cfg);
-  } else {
-    toast("升级失败：" + (r.error || "未知错误"), true);
-    btn.textContent = "⬆ 重试";
+  const t0 = Date.now();
+  // 内核下载可能几分钟（GitHub 直连慢），无计时反馈会被误认为卡死
+  const tick = setInterval(() => {
+    btn.textContent = `升级中… ${Math.round((Date.now() - t0) / 1000)}s`;
+  }, 1000);
+  btn.textContent = "升级中… 0s";
+  try {
+    const r = await api("/api/update", { force: false });
+    if (r.up_to_date) {
+      toast(`已是最新版 ${r.new}，无需升级`);
+      btn.textContent = "⬆ 升级内核";
+    } else if (r.ok) {
+      toast(r.changed ? `升级完成：${r.old || "?"} → ${r.new}` : `已是最新版 ${r.new || ""}，无需升级`);
+      cfg = await api("/api/config");
+      paintVersion(cfg);
+    } else {
+      toast("升级失败：" + (r.error || "未知错误"), true);
+      btn.textContent = "⬆ 重试";
+    }
+  } finally {
+    clearInterval(tick);
+    btn.disabled = false;
   }
-  btn.disabled = false;
 });
 
 $("btnPaste").addEventListener("click", async () => {
@@ -626,6 +637,7 @@ $("btnAnalyze").addEventListener("click", async () => {
     const srcName = info.hf_source === "modelscope" ? "ModelScope" : "HuggingFace";
     $("preview").style.display = "flex";
     $("pvImg").src = "";
+    $("pvImg").style.display = "none";
     $("pvTitle").textContent = info.hf_repo || "";
     $("pvSub").textContent = `${srcName} · ${info.hf_count} 个文件 · 源 ${info.hf_mirror} · 点文件名加入下载`;
     buildQuality([]);
@@ -663,6 +675,7 @@ $("btnAnalyze").addEventListener("click", async () => {
   }
 
   $("preview").style.display = "flex";
+  $("pvImg").style.display = info.thumbnail ? "" : "none";
   $("pvImg").src = info.thumbnail || "";
   $("pvTitle").textContent = info.title || "(无标题)";
   if (info.is_file) {

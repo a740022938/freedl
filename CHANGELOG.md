@@ -2,6 +2,26 @@
 
 本文件记录每个版本改了什么，按时间倒序。版本点与 git 标签一一对应。
 
+## v1.0.9 — 2026-12-10（安装包补齐内核与升级镜像）
+
+起因：1.0.8 装完才发现两件事。一是安装包的 `[Files]` 只带了 ffmpeg/ffprobe，漏了
+`tools\yt-dlp.exe`，新机器上 `find_ytdlp()` 一路退到 exe 内嵌的 2026.11.23 旧内核；
+二是静默卸载（`/VERYSILENT`）被 `(not UninstallSilent)` 守卫跳过备份，`freedl.db` 直接删掉。
+另外 1.0.8 的安装包里装的还是改动前的 `index.html`/`job.py`。
+
+- **安装包补齐 yt-dlp**：`[Files]` 增加 `tools\yt-dlp.exe`。这个文件 PyInstaller 不管，
+  只能由 .iss 装；不带它，新装机器的网页解析就靠内嵌旧版兜底，站点适配一过期就 403。
+- **静默卸载也留数据**：`CurUninstallStepChanged` 去掉 `UninstallSilent` 守卫。
+  交互式卸载仍先问一句；静默卸载不问，但固定备份到 `文档\FreeDL-数据备份\静默卸载-<时间戳>`，
+  带时间戳是为了不覆盖上一次的备份。
+- **升级内核走国内镜像**：`do_update()` 先试 `gh-proxy.com` 镜像，失败再回 GitHub 直连。
+  直连实测只有 ~70KB/s，`timeout` 是单次 socket 上限、慢速滴流不触发，因此新增 `deadline`
+  作为总时限（600s），超时明确报错而不是无声挂住。
+- **升级按钮有计时反馈**：内核下载可能几分钟，按钮改成 `升级中… Ns` 每秒刷新，
+  不再让人以为界面卡死；异常路径用 `try/finally` 保证按钮一定恢复可点。
+- **缩略图不再出破图**：`pvImg` 加 `error` 兜底，模型仓库页面和无缩略图链接显式隐藏该元素。
+- **打包不再带开发脚本**：`app\make_icon.py` 从 `[Files]` 移除。
+
 ## v1.0.8 — 2026-12-10（直链类型判定与取消清理）
 
 起因：用 FreeDL 下 GGUF 模型时漏传 `mode=file`，10.6 GB 被 yt-dlp 的 `[generic]` 下成

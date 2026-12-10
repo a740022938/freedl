@@ -216,15 +216,23 @@ def has_update():
 
 
 YTDLP_EXE_URL = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
+# 国内直连 GitHub release 实测仅 ~70KB/s 且无进度反馈时极像卡死，镜像优先、直连兜底
+YTDLP_EXE_MIRROR = "https://gh-proxy.com/" + YTDLP_EXE_URL
 
 
-def _download_ytdlp_exe(dest, timeout=180):
-    """打包版升级：从 GitHub 下载最新 yt-dlp.exe 到 dest。返回 (ok, 说明)。"""
+def _download_ytdlp_exe(dest, timeout=180, url=YTDLP_EXE_URL, deadline=600):
+    """打包版升级：下载最新 yt-dlp.exe 到 dest。返回 (ok, 说明)。
+
+    timeout 是单次 socket 操作上限，慢速滴流不会触发；deadline 才是总时限。
+    """
     tmp = dest[:-4] + "-new.exe" if dest.lower().endswith(".exe") else dest + ".new"
+    t0 = time.time()
     try:
-        req = urllib.request.Request(YTDLP_EXE_URL, headers={"User-Agent": "FreeDL-Updater"})
+        req = urllib.request.Request(url, headers={"User-Agent": "FreeDL-Updater"})
         with urllib.request.urlopen(req, timeout=timeout) as r, open(tmp, "wb") as f:
             while True:
+                if time.time() - t0 > deadline:
+                    raise TimeoutError("超过总时限 %ds" % deadline)
                 chunk = r.read(1024 * 256)
                 if not chunk:
                     break
@@ -258,7 +266,9 @@ def do_update():
             # 打包版没有 pip：下载最新独立 exe 覆盖 tools\yt-dlp.exe。
             # find_ytdlp() 优先用 tools\ 里的 exe，低于它时才会回退内嵌内核。
             exe = os.path.join(ROOT, "tools", "yt-dlp.exe")
-            ok, detail = _download_ytdlp_exe(exe)
+            ok, detail = _download_ytdlp_exe(exe, url=YTDLP_EXE_MIRROR)
+            if not ok:
+                ok, detail = _download_ytdlp_exe(exe, url=YTDLP_EXE_URL)
             # 替换 exe 后本进程持有的是旧句柄，local_version() 可能暂时读不到。
             # 从 GitHub URL 取不到版本时用最新版探测值兜底，保证界面立即刷新。
             new = ""

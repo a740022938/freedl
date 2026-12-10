@@ -7,7 +7,8 @@
   python make_portable.py --out D:\\FreeDL.zip  # 指定输出路径
   python make_portable.py --include-db         # 连 freedl.db（历史记录）一起打包
 
-打包时自动排除：.git、_backups、__pycache__、*.pyc、*.log、freedl.db*、screenshot.png。
+打包时自动排除：.git、_backups*、__pycache__、installer_out、build、dist、_test、_dl、
+所有 *.bak* 文件、*.pyc、*.log、freedl.db*、screenshot.png。
 目标文件已存在时，先备份成 *.bak-YYYYMMDD-HHMM.zip 再覆盖。
 """
 import argparse
@@ -24,10 +25,41 @@ except Exception:
     pass
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-SKIP_DIRS = {".git", "_backups", "__pycache__", "_dl"}
-SKIP_FILES = {"screenshot.png"}
+# 这些目录不是便携版的运行内容：版本库、备份、构建产物、测试残留。
+# 漏掉 installer_out 会把四个历史安装包（>200MB）打进便携版，曾经踩过。
+SKIP_DIRS = {".git", "_backups", "__pycache__", "_dl", "installer_out",
+             "build", "dist", "_test"}
+SKIP_FILES = {"screenshot.png", "make_icon.py"}
 SKIP_DB = {"freedl.db", "freedl.db-wal", "freedl.db-shm"}
 CHUNK = 1 << 20
+
+# 这个便携 Python 环境被其它 AI 项目共用，site-packages 里塞了 4.3GB 的
+# torch/CUDA。FreeDL 运行时只用 yt_dlp 等轻量依赖，重型包一律不进便携包。
+SKIP_PACKAGES = {"torch", "torchvision", "torchaudio", "torchgen", "nvidia",
+                 "triton", "sympy", "networkx", "mpmath", "fsspec",
+                 "pymupdf", "reportlab", "numpy", "numpy.libs", "torio",
+                 "cupy", "tensorflow", "jax", "transformers", "keras"}
+
+
+def skip_package(rel):
+    """排除与 FreeDL 无关的重型 Python 包（torch/CUDA 等）。"""
+    prefix = "tools/python/Lib/site-packages/"
+    if not rel.startswith(prefix):
+        return False
+    pkg = rel[len(prefix):].split("/", 1)[0]
+    return (pkg in SKIP_PACKAGES or pkg.startswith("torch")
+            or pkg.startswith("nvidia"))
+
+
+def skip_dir(name):
+    """备份目录（_backups*）和构建快照（*.bak-*）一律不进包。"""
+    return name in SKIP_DIRS or name.startswith("_backups") or ".bak-" in name
+
+
+def skip_file(name):
+    """临时/备份/日志/编译缓存不进包。"""
+    return (name in SKIP_FILES or ".bak" in name or name.endswith(".pyc")
+            or name.endswith(".log"))
 
 
 def sha(path):
@@ -41,14 +73,17 @@ def sha(path):
 def collect(include_db):
     files = []
     for dirpath, dirnames, filenames in os.walk(ROOT):
-        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        dirnames[:] = [d for d in dirnames if not skip_dir(d)]
         for fn in filenames:
-            if fn in SKIP_FILES:
+            if skip_file(fn):
                 continue
             if fn in SKIP_DB or fn.startswith("freedl.db-"):
                 if not include_db:
                     continue
             full = os.path.join(dirpath, fn)
+            rel = os.path.relpath(full, ROOT).replace(os.sep, "/")
+            if skip_package(rel):
+                continue
             files.append(full)
     return sorted(files)
 

@@ -18,13 +18,14 @@
 
 ## 安装版（换一台新电脑怎么装）
 
-双击 `FreeDL-Setup-1.0.8.exe`，一路「下一步」即可，装完桌面就有图标，用法和上面完全一样。
+双击 `FreeDL-Setup-1.0.9.exe`，一路「下一步」即可，装完桌面就有图标，用法和上面完全一样。
 
-- **不需要管理员权限**，装在 `%LOCALAPPDATA%\Programs\FreeDL`（约 188 MB，其中 ffmpeg 占 158 MB）
-- **ffmpeg 随安装包一起装好**，视频合并、转码、字幕嵌入开箱可用，不用另外装
+- **不需要管理员权限**，装在 `%LOCALAPPDATA%\Programs\FreeDL`（约 211 MB，其中 ffmpeg 占 158 MB、yt-dlp 占 23 MB）
+- **ffmpeg 和 yt-dlp 都随安装包一起装好**，视频合并、转码、字幕嵌入开箱可用，不用另外装
 - 首次运行若弹「Windows 已保护你的电脑」，点「更多信息 → 仍要运行」——没买代码签名证书的正常现象，装一次之后不再弹
 - 卸载在「设置 → 应用」里；卸载时问一句是否保留下载历史，选「是」会备份到「文档\FreeDL-数据备份」
-- 静默安装（批量装机器用）：`FreeDL-Setup-1.0.8.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
+- 静默卸载（脚本批量卸）不问话，但会自动备份到「文档\FreeDL-数据备份\静默卸载-时间戳」，不会丢历史
+- 静默安装（批量装机器用）：`FreeDL-Setup-1.0.9.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
 
 ## 主要能力
 
@@ -70,7 +71,7 @@
 1. 打开 `edge://extensions`（Chrome 是 `chrome://extensions`）。
 2. 右下角打开「开发人员模式」。
 3. 点「加载解压缩的扩展」，选这个目录：
-   `C:\Users\<用户>\FreeDL\app\extension`
+   `C:\Users\卷王\FreeDL\app\extension`
 4. 装好后：
    - 网页里**右键链接** → 「用 FreeDL 下载此链接」
    - 点工具栏的 **F 图标**，或按 **Alt+Shift+D** → 下载当前页面
@@ -119,7 +120,7 @@
 想直接看库里的数据：
 
 ```
-C:\Users\<用户>\FreeDL\tools\python\python.exe -c "import sqlite3;c=sqlite3.connect(r'C:\Users\<用户>\FreeDL\app\freedl.db');print(c.execute('select host,threads,peak from hosts').fetchall())"
+C:\Users\卷王\FreeDL\tools\python\python.exe -c "import sqlite3;c=sqlite3.connect(r'C:\Users\卷王\FreeDL\app\freedl.db');print(c.execute('select host,threads,peak from hosts').fetchall())"
 ```
 
 
@@ -147,7 +148,7 @@ C:\Users\<用户>\FreeDL\tools\python\python.exe -c "import sqlite3;c=sqlite3.co
 ## 目录结构
 
 ```
-C:\Users\<用户>\FreeDL\
+C:\Users\卷王\FreeDL\
 ├─ 启动 FreeDL.bat   # 便携启动（双击即可，路径自动识别）
 ├─ app\
 │  ├─ server.py      # 本地服务（Python 标准库 + yt-dlp）
@@ -162,7 +163,7 @@ C:\Users\<用户>\FreeDL\
 └─ _dl\              # 安装时的临时文件，可删
 ```
 
-下载默认保存到 `C:\Users\<用户>\Downloads\FreeDL`，可在「高级」里改。
+下载默认保存到 `C:\Users\卷王\Downloads\FreeDL`，可在「高级」里改。
 
 ## 升级内核
 
@@ -173,7 +174,7 @@ yt-dlp 更新很勤（网站改版就得跟），建议偶尔点一下界面右�
 - **便携版 / 源码版**：按钮走 `pip` 升级，或者手动执行：
 
 ```
-C:\Users\<用户>\FreeDL\tools\python\python.exe -m pip install -U yt-dlp -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple
+C:\Users\卷王\FreeDL\tools\python\python.exe -m pip install -U yt-dlp -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple
 ```
 
 > 手动换内核也可以：把新的 `yt-dlp.exe` 直接放进 `tools\` 目录，程序优先用它。
@@ -181,7 +182,7 @@ C:\Users\<用户>\FreeDL\tools\python\python.exe -m pip install -U yt-dlp -i htt
 ## 开发自检（改完代码先跑这个）
 
 ```
-C:\Users\<用户>\FreeDL\tools\python\python.exe tests\smoke.py
+C:\Users\卷王\FreeDL\tools\python\python.exe tests\smoke.py
 ```
 
 约 20 秒，覆盖：首页与 GET 接口、直链多连接下载（SHA256 校验）、yt-dlp 路径（进度行解析）、取消（`.part` 保留）、暂停续传（SHA256 校验）。
@@ -193,12 +194,14 @@ C:\Users\<用户>\FreeDL\tools\python\python.exe tests\smoke.py
 ## 打包便携版
 
 ```
-C:\Users\<用户>\FreeDL\tools\python\python.exe make_portable.py
+C:\Users\卷王\FreeDL\tools\python\python.exe make_portable.py
 ```
 
-默认输出到桌面 `FreeDL-portable.zip`（约 79 MB，含便携 Python 与 ffmpeg），自动排除
-`.git / _backups / __pycache__ / freedl.db / screenshot.png`；已存在的旧包会先备份成
-`*.bak-时间.zip`。加 `--include-db` 可把下载历史一起打进去，加 `--out 路径` 换输出位置。
+默认输出到桌面 `FreeDL-portable.zip`，自动排除 `.git / _backups* / installer_out / build /
+dist / _test / __pycache__ / *.bak* / *.log / freedl.db / screenshot.png`，以及便携 Python
+环境里与 FreeDL 无关的重型包（torch/CUDA 等，否则包会膨胀到几个 GB）。
+已存在的旧包会先备份成 `*.bak-时间.zip`。加 `--include-db` 可把下载历史一起打进去，
+加 `--out 路径` 换输出位置。
 
 ## 常见问题
 

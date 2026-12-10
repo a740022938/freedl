@@ -1,7 +1,7 @@
 ﻿; FreeDL 安装包配置（Inno Setup 6）
 ;
-; 编译： "C:\Users\<用户>\AppData\Local\Programs\Inno Setup 6\ISCC.exe" FreeDL.iss
-; 产物： installer_out\FreeDL-Setup-1.0.8.exe
+; 编译： "C:\Users\卷王\AppData\Local\Programs\Inno Setup 6\ISCC.exe" FreeDL.iss
+; 产物： installer_out\FreeDL-Setup-1.0.9.exe
 ;
 ; 三个设计决定（改之前先读）：
 ;   1. 装到 {localappdata}\Programs\FreeDL，不用管理员权限。
@@ -11,7 +11,7 @@
 ;   3. 只带 ffmpeg.exe / ffprobe.exe，不带 tools\python（4.7 GB，exe 版用不上）。
 
 #define AppName "FreeDL"
-#define AppVersion "1.0.8"
+#define AppVersion "1.0.9"
 
 [Setup]
 AppId={{9F2C1A54-7B3E-4C8D-9A61-2E4B7C5D8013}
@@ -89,12 +89,16 @@ Source: "app\index.html"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "app\notify.ps1"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "app\freedl.ico"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "app\freedl.png"; DestDir: "{app}\app"; Flags: ignoreversion
-Source: "app\make_icon.py"; DestDir: "{app}\app"; Flags: ignoreversion
 Source: "app\extension\*"; DestDir: "{app}\app\extension"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 ; 合并/转码内核
 Source: "tools\ffmpeg\bin\ffmpeg.exe"; DestDir: "{app}\tools\ffmpeg\bin"; Flags: ignoreversion
 Source: "tools\ffmpeg\bin\ffprobe.exe"; DestDir: "{app}\tools\ffmpeg\bin"; Flags: ignoreversion
+
+; yt-dlp 内核：必须随包带。PyInstaller 只把它内嵌在 exe 里当兜底，
+; 而 find_ytdlp() 的顺序是 PATH → tools\yt-dlp.exe → 内嵌，
+; 包不带它，新机器就一路退到内嵌的旧版，站点适配一过期就 403。
+Source: "tools\yt-dlp.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 
 ; 文档与声明
 Source: "README.md"; DestDir: "{app}"; Flags: ignoreversion
@@ -126,22 +130,33 @@ begin
   begin
     SrcDb := ExpandConstant('{app}\app\freedl.db');
     SrcCfg := ExpandConstant('{app}\app\config.json');
-    if (not UninstallSilent) and FileExists(SrcDb) then
+    if not FileExists(SrcDb) then
+      Exit;
+
+    if UninstallSilent then
+    begin
+      { 静默/脚本化卸载：不弹窗，但必须留备份。
+        落到带时间戳的子目录，免得覆盖上一次的备份。 }
+      Dst := ExpandConstant('{userdocs}\FreeDL-数据备份\静默卸载-' +
+             GetDateTimeString('yyyymmdd-hhnnss', '-', ':'));
+      ForceDirectories(Dst);
+    end
+    else
     begin
       Ret := MsgBox('卸载前是否保留下载历史与设置？' + #13#10 + #13#10 +
                     '「是」：备份到「文档\FreeDL-数据备份」后卸载' + #13#10 +
                     '「否」：一并删除（下载的视频文件不受影响）',
                     mbConfirmation, MB_YESNO);
-      if Ret = IDYES then
-      begin
-        Dst := ExpandConstant('{userdocs}\FreeDL-数据备份');
-        ForceDirectories(Dst);
-        CopyFile(SrcDb, Dst + '\freedl.db', False);
-        if FileExists(SrcCfg) then
-          CopyFile(SrcCfg, Dst + '\config.json', False);
-        if FileExists(SrcDb + '-wal') then
-          CopyFile(SrcDb + '-wal', Dst + '\freedl.db-wal', False);
-      end;
+      if Ret <> IDYES then
+        Exit;
+      Dst := ExpandConstant('{userdocs}\FreeDL-数据备份');
+      ForceDirectories(Dst);
     end;
+
+    CopyFile(SrcDb, Dst + '\freedl.db', False);
+    if FileExists(SrcCfg) then
+      CopyFile(SrcCfg, Dst + '\config.json', False);
+    if FileExists(SrcDb + '-wal') then
+      CopyFile(SrcDb + '-wal', Dst + '\freedl.db-wal', False);
   end;
 end;
