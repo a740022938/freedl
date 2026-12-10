@@ -6,6 +6,16 @@
 
 免费、开源的本地下载器：以 **yt-dlp + ffmpeg** 为内核，界面与功能自行搭建。不收费，不需要激活码，不联网验证。
 
+## 下载
+
+| 文件 | 说明 |
+|---|---|
+| [FreeDL-Setup-1.0.9.exe](https://github.com/a740022938/freedl/releases/download/v1.0.9/FreeDL-Setup-1.0.9.exe) | Windows 安装包（约 77 MB），装完即用，不需要管理员权限 |
+| [FreeDL-portable-1.0.9.zip](https://github.com/a740022938/freedl/releases/download/v1.0.9/FreeDL-portable-1.0.9.zip) | 便携版（约 128 MB），解压即用，不写注册表，可放 U 盘 |
+| [全部版本 · Releases](https://github.com/a740022938/freedl/releases) | 历史版本、更新说明与校验信息 |
+
+当前为 **Public Beta 开发版**：未购买代码签名证书，首次运行若弹「Windows 已保护你的电脑」，点「更多信息 → 仍要运行」即可；**每个新版本首次运行可能提示一次**。
+
 ## 怎么用
 
 1. 双击桌面上的 **FreeDL** 图标（就是一个本地网页，浏览器会自动打开）。
@@ -14,7 +24,7 @@
 
 关闭网页不会中断下载，后台服务继续跑；再点图标会直接打开已有实例。
 
-想彻底关掉它：点界面右上角的 **「⏻ 退出」**，本地服务会停止。（v1.0.6 之前没有这个按钮，只能在任务管理器里结束 FreeDL.exe。）
+想彻底关掉它：点界面右上角的 **「⏻ 退出」**，本地服务会停止。
 
 ## 安装版（换一台新电脑怎么装）
 
@@ -22,7 +32,7 @@
 
 - **不需要管理员权限**，装在 `%LOCALAPPDATA%\Programs\FreeDL`（约 211 MB，其中 ffmpeg 占 158 MB、yt-dlp 占 23 MB）
 - **ffmpeg 和 yt-dlp 都随安装包一起装好**，视频合并、转码、字幕嵌入开箱可用，不用另外装
-- 首次运行若弹「Windows 已保护你的电脑」，点「更多信息 → 仍要运行」——没买代码签名证书的正常现象，装一次之后不再弹
+- 首次运行若弹「Windows 已保护你的电脑」，点「更多信息 → 仍要运行」——没买代码签名证书的正常现象，每个新版本首次运行可能提示一次
 - 卸载在「设置 → 应用」里；卸载时问一句是否保留下载历史，选「是」会备份到「文档\FreeDL-数据备份」
 - 静默卸载（脚本批量卸）不问话，但会自动备份到「文档\FreeDL-数据备份\静默卸载-时间戳」，不会丢历史
 - 静默安装（批量装机器用）：`FreeDL-Setup-1.0.9.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
@@ -32,8 +42,8 @@
 | 能力 | 说明 |
 |---|---|
 | 批量队列 + 并发 | 一次贴多个链接，2 个同时下（可调 1–8） |
-| 多线程分片 | 视频流 8 分片并发（可调 1–16）；直链文件按 10M 分块并发（实测 5 → 9 MB/s） |
-| 原生多连接（直链） | 自己写的多线程下载器：直链文件 8 连接并行，实测微软 CDN 从 250 KB/s → **17 MB/s**；支持断点续传、暂停继续 |
+| 多线程分片 | 视频流 8 分片并发（可调 1–16）；直链文件按 10M 分块并发 |
+| 原生多连接（直链） | 自己写的多线程下载器：直链文件 8 连接并行，支持断点续传、暂停继续；实测微软 CDN 从 250 KB/s 提升到 **17 MB/s**（源站单连接限速时效果最明显） |
 | 智能线程 | 分片填 `auto`：先测当前线路带宽，再按站点历史战绩自动定线程数 |
 | 自动识别类型 | 默认「自动」：逐条判断视频 / 音频 / 普通文件，套用不同处理流程（视频合并、音频转码、文件原样存） |
 | 最高画质自动合并 | 视频流 + 音轨分离下载后无损合并成 mp4 |
@@ -70,8 +80,8 @@
 
 1. 打开 `edge://extensions`（Chrome 是 `chrome://extensions`）。
 2. 右下角打开「开发人员模式」。
-3. 点「加载解压缩的扩展」，选这个目录：
-   `C:\Users\卷王\FreeDL\app\extension`
+3. 点「加载解压缩的扩展」，选 FreeDL 目录下的 `app\extension`
+   （安装版默认在 `%LOCALAPPDATA%\Programs\FreeDL\app\extension`，便携版在解压目录里）
 4. 装好后：
    - 网页里**右键链接** → 「用 FreeDL 下载此链接」
    - 点工具栏的 **F 图标**，或按 **Alt+Shift+D** → 下载当前页面
@@ -120,7 +130,7 @@
 想直接看库里的数据：
 
 ```
-C:\Users\卷王\FreeDL\tools\python\python.exe -c "import sqlite3;c=sqlite3.connect(r'C:\Users\卷王\FreeDL\app\freedl.db');print(c.execute('select host,threads,peak from hosts').fetchall())"
+tools\python\python.exe -c "import sqlite3;c=sqlite3.connect(r'app\freedl.db');print(c.execute('select host,threads,peak from hosts').fetchall())"
 ```
 
 
@@ -148,22 +158,23 @@ C:\Users\卷王\FreeDL\tools\python\python.exe -c "import sqlite3;c=sqlite3.conn
 ## 目录结构
 
 ```
-C:\Users\卷王\FreeDL\
-├─ 启动 FreeDL.bat   # 便携启动（双击即可，路径自动识别）
+FreeDL\                 # 安装版默认在 %LOCALAPPDATA%\Programs\FreeDL
+├─ 启动 FreeDL.bat      # 便携启动（双击即可，路径自动识别）
 ├─ app\
-│  ├─ server.py      # 本地服务（Python 标准库 + yt-dlp）
-│  ├─ db.py          # 数据层（标准库 sqlite3）
-│  ├─ freedl.db      # 数据库：任务 / 历史 / 站点战绩
-│  ├─ index.html     # 界面
-│  ├─ config.json    # 设置（保存目录、并发、代理…）
+│  ├─ server.py       # 本地服务（Python 标准库 + yt-dlp）
+│  ├─ db.py           # 数据层（标准库 sqlite3）
+│  ├─ freedl.db       # 数据库：任务 / 历史 / 站点战绩
+│  ├─ index.html      # 界面
+│  ├─ config.json     # 设置（保存目录、并发、代理…）
 │  └─ freedl.ico
 ├─ tools\
-│  ├─ python\        # 便携 Python 3.12.10
-│  └─ ffmpeg\bin\    # ffmpeg / ffprobe 6.1.1
-└─ _dl\              # 安装时的临时文件，可删
+│  ├─ python\         # 便携 Python 3.12.10
+│  ├─ yt-dlp.exe      # 下载内核
+│  └─ ffmpeg\bin\     # ffmpeg / ffprobe 6.1.1
+└─ _dl\               # 安装时的临时文件，可删
 ```
 
-下载默认保存到 `C:\Users\卷王\Downloads\FreeDL`，可在「高级」里改。
+下载默认保存到 `下载\FreeDL`（`%USERPROFILE%\Downloads\FreeDL`），可在「高级」里改。以下命令行示例均在项目目录下执行。
 
 ## 升级内核
 
@@ -174,7 +185,7 @@ yt-dlp 更新很勤（网站改版就得跟），建议偶尔点一下界面右�
 - **便携版 / 源码版**：按钮走 `pip` 升级，或者手动执行：
 
 ```
-C:\Users\卷王\FreeDL\tools\python\python.exe -m pip install -U yt-dlp -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple
+tools\python\python.exe -m pip install -U yt-dlp -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple
 ```
 
 > 手动换内核也可以：把新的 `yt-dlp.exe` 直接放进 `tools\` 目录，程序优先用它。
@@ -182,7 +193,7 @@ C:\Users\卷王\FreeDL\tools\python\python.exe -m pip install -U yt-dlp -i https
 ## 开发自检（改完代码先跑这个）
 
 ```
-C:\Users\卷王\FreeDL\tools\python\python.exe tests\smoke.py
+tools\python\python.exe tests\smoke.py
 ```
 
 约 20 秒，覆盖：首页与 GET 接口、直链多连接下载（SHA256 校验）、yt-dlp 路径（进度行解析）、取消（`.part` 保留）、暂停续传（SHA256 校验）。
@@ -194,10 +205,10 @@ C:\Users\卷王\FreeDL\tools\python\python.exe tests\smoke.py
 ## 打包便携版
 
 ```
-C:\Users\卷王\FreeDL\tools\python\python.exe make_portable.py
+tools\python\python.exe make_portable.py
 ```
 
-默认输出到桌面 `FreeDL-portable.zip`，自动排除 `.git / _backups* / installer_out / build /
+默认输出到桌面 `FreeDL-portable.zip`（发布版按版本号命名，如 `FreeDL-portable-1.0.9.zip`），自动排除 `.git / _backups* / installer_out / build /
 dist / _test / __pycache__ / *.bak* / *.log / freedl.db / screenshot.png`，以及便携 Python
 环境里与 FreeDL 无关的重型包（torch/CUDA 等，否则包会膨胀到几个 GB）。
 已存在的旧包会先备份成 `*.bak-时间.zip`。加 `--include-db` 可把下载历史一起打进去，
