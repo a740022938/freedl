@@ -91,7 +91,10 @@ def parse_line(job_obj, line):
 
     m = DEST_RE.search(line)
     if m:
-        job_obj.file = m.group(1).strip()
+        # 已知落点时不用子进程回显的路径覆盖：yt-dlp.exe 是按本机代码页输出的，
+        # 中文用户名会被解成乱码，反而把正确的 file 写坏（历史库里就变成找不到文件）。
+        if not job_obj.file:
+            job_obj.file = m.group(1).strip()
         job_obj.phase = "下载中"
         return
 
@@ -196,6 +199,27 @@ def parse_size(text):
         return None
 
 
+def resolve_dest(job_obj, cfg=None):
+    """直链文件的目标路径：模型仓库链接按归档规则落，其余平铺进下载目录。
+
+    归档以前只在 native_download 里算，回退 yt-dlp 时落点就丢回 download_dir，
+    模型散在系统盘——和当初漏传 mode 是同一类问题。
+    """
+    cfg = cfg or job.load_cfg()
+    opts = job_obj.opts or {}
+    try:
+        import hf
+        hfi = hf.parse_url(job_obj.url, cfg.get("hf_mirror"), cfg.get("ms_mirror"))
+    except Exception:
+        hfi = None
+    if hfi and hfi.get("path"):
+        return hf.local_dest(cfg, hfi["repo"], hfi["path"], opts.get("dir"))
+    name = job.direct_filename(job_obj.url)
+    if not name:
+        return ""
+    return os.path.join(opts.get("dir") or cfg["download_dir"], name)
+
+
 def native_download(job_obj):
     """直链文件走原生多连接下载。返回 'done' / 'stopped' / 'error' / 'unsupported'。"""
     cfg = job.load_cfg()
@@ -228,14 +252,14 @@ def native_download(job_obj):
             job_obj.log.append("[源] %s" % hub_note)
         job_obj.title = os.path.basename(hfi["path"])
     else:
-        name = job.direct_filename(url)
-        if not name:
+        dest = resolve_dest(job_obj, cfg)
+        if not dest:
             return "unsupported"
-        dirs = job_obj.opts.get("dir") or cfg["download_dir"]
-        dest = os.path.join(dirs, name)
     stop = threading.Event()
     job_obj.stop_event = stop
     job_obj.file = dest
+    # hf_dir 为空时会静默回退到 download_dir（往往是系统盘），把落点显式写出来免得下完找不到
+    job_obj.log.append("[落点] %s" % os.path.dirname(dest))
     job_obj.status = "running"
     job_obj.phase = "下载中"
     db.upsert_job(job_obj)
@@ -348,6 +372,28 @@ def native_download(job_obj):
     return "done"
 
 
+def kill_tree(proc):
+    """连子进程一起结束。
+
+    yt-dlp 是 PyInstaller 打的 exe，外壳被 terminate() 后真正的下载子进程还在，
+    会继续占着 .part 句柄，导致取消完的文件删不掉，只能等 FreeDL 整个退出。
+    """
+    if not proc or proc.poll() is not None:
+        return
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                           creationflags=job.CREATE_NO_WINDOW,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+        else:
+            proc.kill()
+    except Exception:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+
+
 def _execute(job_obj, threads, ua=None):
     """跑一次 yt-dlp，返回退出码。"""
     job_obj.threads = threads
@@ -377,12 +423,13 @@ def _execute(job_obj, threads, ua=None):
         for line in job_obj.proc.stdout:
             parse_line(job_obj, line)
             if job_obj.status in ("canceled", "paused"):
+                kill_tree(job_obj.proc)
                 break
         job_obj.proc.wait(timeout=600)
     except Exception as e:
         job_obj.error = str(e)
         try:
-            job_obj.proc.kill()
+            kill_tree(job_obj.proc)
         except Exception:
             pass
     return job_obj.proc.returncode if job_obj.proc else -1
@@ -423,7 +470,13 @@ def run_job(job_obj):
 
     # 自动模式：逐条判断类型（视频 / 音频 / 普通文件）
     job_obj.opts = dict(job_obj.opts or {})
-    raw_mode = str(job_obj.opts.get("mode") or "video")
+    raw_mode = str(job_obj.opts.get("mode") or "")
+    if not raw_mode:
+        # 没指定类型时先认直链文件名：.gguf/.zip/.iso 这类直接按文件走原生多连接。
+        # 否则会被丢给 yt-dlp 的 [generic]，下成 URL 哈希命名的 .unknown_video.part，
+        # 模型归档规则也整个失效。认不出文件名的仍按视频，不额外发探测请求。
+        raw_mode = "file" if job.direct_filename(job_obj.url) else "video"
+        job_obj.opts["mode"] = raw_mode
     if raw_mode == "auto":
         job_obj.phase = "识别类型…"
         job_obj.kind = job.detect_kind(job_obj)
@@ -433,6 +486,10 @@ def run_job(job_obj):
     job_obj.kind_note = job.KIND_NAMES.get(job_obj.kind, "")
 
     job_obj.threads = resolve_threads(job_obj)
+    # 直链文件先把落点定下来：原生多连接不可用、回退 yt-dlp 时沿用同一个路径；
+    # 模型仓库链接也按归档规则落，不会散到下载目录。
+    if job_obj.kind == "file" and not job_obj.file:
+        job_obj.file = resolve_dest(job_obj)
     job_obj.auto_note = " · ".join(x for x in [
         ("续传" if job_obj.resumed else ""),
         job_obj.kind_note,

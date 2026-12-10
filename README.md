@@ -18,13 +18,13 @@
 
 ## 安装版（换一台新电脑怎么装）
 
-双击 `FreeDL-Setup-1.0.7.exe`，一路「下一步」即可，装完桌面就有图标，用法和上面完全一样。
+双击 `FreeDL-Setup-1.0.8.exe`，一路「下一步」即可，装完桌面就有图标，用法和上面完全一样。
 
 - **不需要管理员权限**，装在 `%LOCALAPPDATA%\Programs\FreeDL`（约 188 MB，其中 ffmpeg 占 158 MB）
 - **ffmpeg 随安装包一起装好**，视频合并、转码、字幕嵌入开箱可用，不用另外装
 - 首次运行若弹「Windows 已保护你的电脑」，点「更多信息 → 仍要运行」——没买代码签名证书的正常现象，装一次之后不再弹
 - 卸载在「设置 → 应用」里；卸载时问一句是否保留下载历史，选「是」会备份到「文档\FreeDL-数据备份」
-- 静默安装（批量装机器用）：`FreeDL-Setup-1.0.7.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
+- 静默安装（批量装机器用）：`FreeDL-Setup-1.0.8.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
 
 ## 主要能力
 

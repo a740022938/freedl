@@ -9,6 +9,8 @@
   4. 取消：任务变 canceled，.part 保留
   5. 暂停 → 继续：完成后 SHA256 必须一致（防"半零文件"回归）
   6. POST 接口的空请求/未知 id 不应 500
+  7. 不带 mode 的默认类型判定、回退 yt-dlp 的文件名、暂停中直接取消、
+     取消后 .part 句柄立即释放、非法 JSON 返回 400、模型链接回退也按归档落点
 
 用法：
   python tests\\smoke.py            # 全跑
@@ -30,6 +32,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -371,6 +374,93 @@ def test_native_download(inst, port):
     return checks
 
 
+def test_kind_default(inst, port):
+    """界面提交是不带 mode 的：直链要默认认成文件，回退 yt-dlp 也不能丢文件名。"""
+    checks = []
+
+    # 1) 不给 mode：应判为 file 并走原生多连接，按 URL 原名落盘
+    out = os.path.join(inst.workdir, "dl_kind")
+    os.makedirs(out, exist_ok=True)
+    jid = inst.download(["http://127.0.0.1:%d/payload.bin" % port],
+                        {"skip_done": False, "dir": out})[0]
+    job = inst.wait(jid, timeout=90)
+    got = os.path.join(out, "payload.bin")
+    checks.append(("默认判成文件", job.get("kind") == "file", "kind=%s" % job.get("kind")))
+    checks.append(("默认走多连接", (job.get("threads") or 0) > 1, "threads=%s" % job.get("threads")))
+    checks.append(("默认按真名落盘", os.path.isfile(got) and sha256(got) == sha256_file_ref(), got))
+
+    # 2) 原生不可用回退 yt-dlp：文件名不能退化成 URL 哈希 + .unknown_video
+    out2 = os.path.join(inst.workdir, "dl_fallback")
+    os.makedirs(out2, exist_ok=True)
+    jid2 = inst.download(["http://127.0.0.1:%d/payload.bin" % port],
+                         {"skip_done": False, "no_native": True, "dir": out2})[0]
+    job2 = inst.wait(jid2, timeout=180)
+    names2 = sorted(os.listdir(out2))
+    checks.append(("回退后仍叫真名", names2 == ["payload.bin"], str(names2)))
+    checks.append(("回退后哈希正确",
+                   os.path.isfile(os.path.join(out2, "payload.bin"))
+                   and sha256(os.path.join(out2, "payload.bin")) == sha256_file_ref(),
+                   "status=%s" % job2["status"]))
+
+    # 3) 暂停中的任务要能直接取消，且取消后 .part 立刻可删（不等进程退出）
+    out3 = os.path.join(inst.workdir, "dl_cancel_pause")
+    os.makedirs(out3, exist_ok=True)
+    jid3 = inst.download(["http://127.0.0.1:%d/payload.bin?slow=1" % port],
+                         {"skip_done": False, "no_native": True, "dir": out3})[0]
+    time.sleep(4)
+    api(inst.base, "/api/pause", {"id": jid3})
+    time.sleep(1.5)
+    _, rc = api(inst.base, "/api/cancel", {"id": jid3})
+    checks.append(("暂停中可取消", bool(rc.get("ok")), str(rc)))
+    job3 = inst.wait(jid3, timeout=30)
+    checks.append(("取消后状态", job3["status"] == "canceled", "status=%s" % job3["status"]))
+    parts = [f for f in os.listdir(out3) if f.endswith(".part")]
+    locked = []
+    for f in parts:
+        try:
+            os.remove(os.path.join(out3, f))
+        except OSError:
+            locked.append(f)
+    checks.append(("残件可立即删除", bool(parts) and not locked, "parts=%s locked=%s" % (parts, locked)))
+
+    # 4) 非法 JSON 要报错，不能静默当成空请求
+    conn = http.client.HTTPConnection("127.0.0.1", inst.port, timeout=5)
+    conn.request("POST", "/api/config", body=b'{hf_dir":"x",,}',
+                 headers={"Content-Type": "application/json"})
+    resp = conn.getresponse()
+    code = resp.status
+    resp.read()
+    conn.close()
+    checks.append(("非法 JSON 返回 400", code == 400, "HTTP %s" % code))
+
+    # 5) 模型仓库链接回退 yt-dlp 时也要落到归档目录，不能散进下载目录
+    if APP not in sys.path:
+        sys.path.insert(0, APP)
+    import download as dlmod
+    arch = os.path.join(inst.workdir, "hf_archive")
+    flat = os.path.join(inst.workdir, "hf_flat")
+    cfg_on = {"download_dir": flat, "hf_dir": arch, "hf_auto_dir": True}
+    hf_url = "https://huggingface.co/unsloth/LTX-2.3-GGUF/resolve/main/ltx-q3.gguf"
+    j = types.SimpleNamespace(url=hf_url, opts={"mode": "file"})
+    d1 = dlmod.resolve_dest(j, cfg_on)
+    checks.append(("模型链接落到归档目录",
+                   d1 == os.path.join(arch, "unsloth__LTX-2.3-GGUF", "ltx-q3.gguf"), d1))
+    d2 = dlmod.resolve_dest(j, dict(cfg_on, hf_auto_dir=False))
+    checks.append(("关归档开关则平铺", d2 == os.path.join(flat, "ltx-q3.gguf"), d2))
+    d3 = dlmod.resolve_dest(types.SimpleNamespace(url="http://example.com/m.bin", opts={}), cfg_on)
+    checks.append(("普通直链落下载目录", d3 == os.path.join(flat, "m.bin"), d3))
+
+    # 6) 压缩档 / 双后缀要能认出是文件，否则又会被丢给 yt-dlp 下成哈希名
+    import job as jobmod
+    for url, want in [("http://x/a.tar.gz", "a.tar.gz"), ("http://x/b.TAR.ZST", "b.TAR.ZST"),
+                      ("http://x/c.tgz", "c.tgz"), ("http://x/d.zstd", "d.zstd"),
+                      ("http://x/e.lz4", "e.lz4"), ("http://x/f.cab", "f.cab"),
+                      ("http://x/noext", None)]:
+        got_name = jobmod.direct_filename(url)
+        checks.append(("直链后缀识别 %s" % want, got_name == want, str(got_name)))
+    return checks
+
+
 def test_downloader_engine(inst, port):
     """直接测原生下载引擎：线程池、块大小、连接复用。"""
     if APP not in sys.path:
@@ -476,6 +566,7 @@ def main():
         ("本地接口边界", lambda: test_security_guards(inst)),
         ("解析直链", lambda: test_analyze_direct(inst, port)),
         ("直链多连接", lambda: test_native_download(inst, port)),
+        ("默认类型与残件", lambda: test_kind_default(inst, port)),
         ("下载引擎", lambda: test_downloader_engine(inst, port)),
         ("yt-dlp 路径", lambda: test_ytdlp_path(inst, port)),
         ("取消", lambda: test_cancel(inst, port)),

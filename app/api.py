@@ -262,13 +262,23 @@ class Handler(BaseHTTPRequestHandler):
     def _body(self):
         try:
             n = int(self.headers.get("Content-Length") or 0)
-            if n < 0 or n > MAX_BODY:
-                self._json({"error": "请求体过大"}, 413)
-                return None
-            raw = self.rfile.read(n) if n else b"{}"
-            return json.loads(raw.decode("utf-8") or "{}")
         except Exception:
-            return {}
+            self._json({"error": "Content-Length 非法"}, 400)
+            return None
+        if n < 0 or n > MAX_BODY:
+            self._json({"error": "请求体过大"}, 413)
+            return None
+        try:
+            raw = self.rfile.read(n) if n else b"{}"
+        except Exception:
+            self._json({"error": "请求体读取失败"}, 400)
+            return None
+        try:
+            return json.loads(raw.decode("utf-8") or "{}")
+        except Exception as e:
+            # 以前非法 JSON 会被吞成 {}，POST 看起来成功但什么都没改（配置项静默失效）
+            self._json({"error": "请求体不是合法 JSON：%s" % e}, 400)
+            return None
 
     # ------------------------------------------------------------------------- #
     # GET
@@ -502,16 +512,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def _handle_post_cancel(self, body):
         j = download.get_job(body.get("id") or "")
-        if j and j.status in ("queued", "running"):
+        # 暂停中的任务也要能直接取消，以前得先 resume 再 cancel，反而会把残件再下一截
+        if j and j.status in ("queued", "running", "paused"):
             j.status = "canceled"
             j.phase = "已取消"
             if j.stop_event:
                 j.stop_event.set()
             if j.proc:
-                try:
-                    j.proc.terminate()
-                except Exception:
-                    pass
+                download.kill_tree(j.proc)
+            with download.QUEUE_COND:
+                if j.id in download.JOB_QUEUE:
+                    download.JOB_QUEUE.remove(j.id)
             db.upsert_job(j)
             self._json({"ok": True})
         else:
@@ -528,10 +539,7 @@ class Handler(BaseHTTPRequestHandler):
         if j.stop_event:
             j.stop_event.set()
         if j.proc:
-            try:
-                j.proc.terminate()
-            except Exception:
-                pass
+            download.kill_tree(j.proc)
         with download.QUEUE_COND:
             if j.id in download.JOB_QUEUE:
                 download.JOB_QUEUE.remove(j.id)

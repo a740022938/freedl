@@ -556,7 +556,8 @@ class Job(object):
 
 DIRECT_EXTS = {
     ".iso", ".img", ".exe", ".msi", ".msix", ".appx", ".zip", ".7z", ".rar",
-    ".tar", ".gz", ".xz", ".bz2", ".zst", ".json", ".safetensors", ".gguf",
+    ".tar", ".gz", ".xz", ".bz2", ".zst", ".tgz", ".zstd", ".lz4", ".cab",
+    ".json", ".safetensors", ".gguf",
     ".bin", ".onnx", ".pt", ".pth", ".ckpt", ".pdf", ".docx", ".xlsx", ".pptx",
     ".apk", ".dmg", ".deb", ".rpm", ".mp4", ".mkv", ".mp3", ".flac", ".wav",
     ".torrent", ".parquet", ".whl", ".jar",
@@ -623,6 +624,21 @@ def build_args(job_obj):
     if opts.get("playlist"):
         args += ["--yes-playlist", "-o",
                  os.path.join(out_dir, "%(playlist_title)s", "%(playlist_index)s - %(title)s.%(ext)s")]
+    elif kind == "file":
+        # 直链文件必须给死文件名：%(title)s 在 [generic] 提取器里是 URL 的 sha1，
+        # 原生多连接不可用回退到 yt-dlp 时会下成 bbe86bff….unknown_video 这种没人认得的残件。
+        dest = getattr(job_obj, "file", "") or ""
+        if not dest:
+            name = direct_filename(job_obj.url)
+            dest = os.path.join(out_dir, name) if name else ""
+        if dest:
+            try:
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+            except Exception:
+                pass
+            args += ["--no-playlist", "-o", dest]
+        else:
+            args += ["--no-playlist", "-o", os.path.join(out_dir, "%(title)s.%(ext)s")]
     else:
         args += ["--no-playlist", "-o", os.path.join(out_dir, "%(title)s.%(ext)s")]
 
