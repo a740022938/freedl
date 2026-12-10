@@ -10,8 +10,8 @@
 
 | 文件 | 说明 |
 |---|---|
-| [FreeDL-Setup-1.0.9.exe](https://github.com/a740022938/freedl/releases/download/v1.0.9/FreeDL-Setup-1.0.9.exe) | Windows 安装包（约 77 MB），装完即用，不需要管理员权限 |
-| [FreeDL-portable-1.0.9.zip](https://github.com/a740022938/freedl/releases/download/v1.0.9/FreeDL-portable-1.0.9.zip) | 便携版（约 128 MB），解压即用，不写注册表，可放 U 盘 |
+| [FreeDL-Setup-1.0.10.exe](https://github.com/a740022938/freedl/releases/download/v1.0.10/FreeDL-Setup-1.0.10.exe) | Windows 安装包（约 77 MB），装完即用，不需要管理员权限 |
+| [FreeDL-portable-1.0.10.zip](https://github.com/a740022938/freedl/releases/download/v1.0.10/FreeDL-portable-1.0.10.zip) | 便携版（约 128 MB），解压即用，不写注册表，可放 U 盘 |
 | [全部版本 · Releases](https://github.com/a740022938/freedl/releases) | 历史版本、更新说明与校验信息 |
 
 当前为 **Public Beta 开发版**：未购买代码签名证书，首次运行若弹「Windows 已保护你的电脑」，点「更多信息 → 仍要运行」即可；**每个新版本首次运行可能提示一次**。
@@ -28,14 +28,14 @@
 
 ## 安装版（换一台新电脑怎么装）
 
-双击 `FreeDL-Setup-1.0.9.exe`，一路「下一步」即可，装完桌面就有图标，用法和上面完全一样。
+双击 `FreeDL-Setup-1.0.10.exe`，一路「下一步」即可，装完桌面就有图标，用法和上面完全一样。
 
 - **不需要管理员权限**，装在 `%LOCALAPPDATA%\Programs\FreeDL`（约 211 MB，其中 ffmpeg 占 158 MB、yt-dlp 占 23 MB）
 - **ffmpeg 和 yt-dlp 都随安装包一起装好**，视频合并、转码、字幕嵌入开箱可用，不用另外装
 - 首次运行若弹「Windows 已保护你的电脑」，点「更多信息 → 仍要运行」——没买代码签名证书的正常现象，每个新版本首次运行可能提示一次
 - 卸载在「设置 → 应用」里；卸载时问一句是否保留下载历史，选「是」会备份到「文档\FreeDL-数据备份」
 - 静默卸载（脚本批量卸）不问话，但会自动备份到「文档\FreeDL-数据备份\静默卸载-时间戳」，不会丢历史
-- 静默安装（批量装机器用）：`FreeDL-Setup-1.0.9.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
+- 静默安装（批量装机器用）：`FreeDL-Setup-1.0.10.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
 
 ## 主要能力
 
@@ -208,7 +208,7 @@ tools\python\python.exe tests\smoke.py
 tools\python\python.exe make_portable.py
 ```
 
-默认输出到桌面 `FreeDL-portable.zip`（发布版按版本号命名，如 `FreeDL-portable-1.0.9.zip`），自动排除 `.git / _backups* / installer_out / build /
+默认输出到桌面 `FreeDL-portable.zip`（发布版按版本号命名，如 `FreeDL-portable-1.0.10.zip`），自动排除 `.git / _backups* / installer_out / build /
 dist / _test / __pycache__ / *.bak* / *.log / freedl.db / screenshot.png`，以及便携 Python
 环境里与 FreeDL 无关的重型包（torch/CUDA 等，否则包会膨胀到几个 GB）。
 已存在的旧包会先备份成 `*.bak-时间.zip`。加 `--include-db` 可把下载历史一起打进去，

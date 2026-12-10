@@ -42,12 +42,20 @@ NO_BROWSER_FLAG = "--no-browser"
 
 
 def _die(msg):
-    """打包版没有控制台，光 print 用户看不见，补一个系统弹窗。"""
+    """打包版没有控制台，光 print 用户看不见，补一个系统弹窗。
+
+    用 MessageBoxTimeoutW：15 秒自动关。脚本化/无人值守场景下，普通 MessageBox
+    会一直挂在那里等点击，把调用方卡死。
+    """
     print(msg, file=sys.stderr)
     if getattr(sys, "frozen", False):
         try:
             import ctypes
-            ctypes.windll.user32.MessageBoxW(None, msg, "FreeDL", 0x10)
+            u32 = ctypes.windll.user32
+            try:
+                u32.MessageBoxTimeoutW(None, msg, "FreeDL", 0x10, 0, 15000)
+            except Exception:
+                u32.MessageBoxW(None, msg, "FreeDL", 0x10)
         except Exception:
             pass
     sys.exit(1)
@@ -86,6 +94,13 @@ def main():
     try:
         srv = api.LocalServer(("127.0.0.1", port), api.Handler)
     except OSError:
+        # 上面第 7 步的探针可能因为对端正在冷启动而没探到；bind 失败时再确认一次，
+        # 是 FreeDL 就直接打开浏览器，不要甩一个"端口被占用"的吓人红框。
+        if api.free_dl_alive(port):
+            print("FreeDL 已在运行: %s" % url, flush=True)
+            if NO_BROWSER_FLAG not in sys.argv:
+                webbrowser.open(url)
+            return
         _die("端口 %d 被其它程序占用。\n\n请关掉占用它的程序，或改 app\\config.json 里的 port。" % port)
 
     # 9. 恢复上次未完成的任务

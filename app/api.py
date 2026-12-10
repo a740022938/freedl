@@ -52,6 +52,54 @@ def mask_cfg(cfg):
 # 分析
 # --------------------------------------------------------------------------- #
 
+# yt-dlp 的报错是英文且常常很长，先按最常见的几类翻成人话；
+# 对不上的再把原始 ERROR 行透出去，总之不要把 json 解析异常甩给用户。
+_ERR_HINTS = (
+    # 顺序有讲究：bilibili 那类"已删除或有地区限制"两个词会同时出现，
+    # 这条要排在单独的 geo-restricted / may be deleted 前面，否则会被拆成半句
+    ("deleted or geo-restricted", "视频可能已被删除，或有地区限制（需要挂代理）"),
+    ("video unavailable", "视频不可用：可能已删除、设为私享，或对本地区不可见"),
+    ("geo-restricted", "该视频有地区限制，需要挂代理才能解析"),
+    ("may be deleted", "视频可能已被删除，或设为私享"),
+    ("private video", "这是私享视频，无法解析"),
+    ("sign in to confirm", "该站点要求登录验证，请在设置里配置 Cookie 来源"),
+    ("confirm you're not a bot", "站点判定为机器人，请在设置里配置 Cookie 来源"),
+    ("members-only", "这是会员专享内容，需要配置 Cookie"),
+    ("unsupported url", "这个链接不是可解析的视频页"),
+    ("http error 403", "站点拒绝访问（403），一般需要在设置里配置 Cookie"),
+    ("http error 404", "链接不存在（404），检查一下地址"),
+    ("http error 429", "被站点限流了（429），等一会儿再试"),
+    ("unable to download webpage", "打不开这个网页，检查网络或代理设置"),
+    ("timed out", "解析超时，检查网络或代理设置"),
+    ("no video formats found", "没找到可下载的格式，这个视频可能已失效"),
+)
+
+
+def _parse_reason(out, exc):
+    """把 yt-dlp 的失败原因整理成一句能看懂的话。"""
+    for raw in (out or "").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        low = line.lower()
+        if "error" not in low and "warning" not in low:
+            continue
+        for key, hint in _ERR_HINTS:
+            if key in low:
+                return hint
+        if low.startswith("error:"):
+            # 没命中词表就透原始行，但截断，免得把整条带参数的 URL 糊到界面上
+            return line[6:].strip()[:200] or "解析失败"
+    msg = str(exc)
+    low = msg.lower()
+    if "expecting value" in low:
+        return "拿不到这个链接的视频信息，可能链接已失效或站点需要登录"
+    if "timed out" in low or "timeout" in low:
+        return "解析超时，检查网络或代理设置"
+    if "unicode" in low or "codec" in low:
+        return "解析结果读取失败，重试一次；仍不行请反馈这个链接"
+    return msg[:200] or "解析失败"
+
 
 def analyze(url, playlist=False, source=""):
     # 模型仓库链接：仓库首页列出文件供选择，单个文件给出大小和 sha256
@@ -145,12 +193,16 @@ def analyze(url, playlist=False, source=""):
     if download.FFMPEG_DIR:
         cmd += ["--ffmpeg-location", download.FFMPEG_DIR]
     cmd.append(url)
+    rc, out = 0, ""
     try:
         rc, out = job.run_capture(cmd, timeout=150)
-        out = out[out.find("{"):] if "{" in out else out
-        data = json.loads(out)
+        body = out[out.find("{"):] if "{" in out else out
+        data = json.loads(body)
     except Exception as e:
-        return {"error": "解析失败：%s" % str(e)[:300]}
+        return {"error": "解析失败：%s" % _parse_reason(out, e)}
+    if not isinstance(data, dict):
+        # yt-dlp 对"解析不出来"会直接输出 null，json.loads 能过但后面全崩
+        return {"error": "解析失败：%s" % _parse_reason(out, "拿不到视频信息")}
 
     formats = []
     for f in data.get("formats") or []:
@@ -291,6 +343,11 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path in ("/", "/index.html"):
             self._serve_index()
+            return
+        if path == "/api/ping":
+            # 存活探针：只回一个常量，不读配置、不联网，冷启动也是毫秒级。
+            # 别的实例靠它判断"端口上已经有一个 FreeDL"，别在这里挂任何 I/O。
+            self._json({"ok": True, "app": "FreeDL", "pid": os.getpid()})
             return
         if path == "/api/jobs":
             self._handle_get_jobs()
@@ -677,11 +734,22 @@ class Handler(BaseHTTPRequestHandler):
 # --------------------------------------------------------------------------- #
 
 def free_dl_alive(port):
-    """端口上是否已经跑着一个 FreeDL。"""
+    """端口上是否已经跑着一个 FreeDL。
+
+    先打 /api/ping：它不触发任何网络请求，冷启动也是毫秒级。
+    老版本没有这个端点，退回 /api/config —— 但它冷启动首次调用要做内核版本联网检查，
+    实测要 4~6 秒才返回。超时给 8 秒，否则守卫会误判成"端口被其它程序占用"。
+    """
+    base = "http://127.0.0.1:%d" % port
     try:
-        with urllib.request.urlopen("http://127.0.0.1:%d/api/config" % port, timeout=2) as r:
-            data = json.loads(r.read().decode("utf-8"))
-            return "download_dir" in data
+        with urllib.request.urlopen(base + "/api/ping", timeout=2) as r:
+            if json.loads(r.read().decode("utf-8")).get("app") == "FreeDL":
+                return True
+    except Exception:
+        pass
+    try:
+        with urllib.request.urlopen(base + "/api/config", timeout=8) as r:
+            return "download_dir" in json.loads(r.read().decode("utf-8"))
     except Exception:
         return False
 
